@@ -1,6 +1,7 @@
 import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
 import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
+import { checkBeforePay } from "./vet402.js";
 
 export const BASE = process.env.WEATHER_AGENT_URL ?? "https://x402-weather-agent.onrender.com";
 export const NETWORK = "eip155:42220";
@@ -40,6 +41,18 @@ export async function loadDiscovery(fetchFn: typeof fetch = fetch, timeoutMs = 5
 }
 
 export class AgentError extends Error {}
+
+// BLOCK is this error, not a match on the "vet402 BLOCK" message prefix. The text stays the same.
+export class Vet402BlockError extends AgentError {
+  url: string;
+  resourceId: string;
+  constructor(url: string, resourceId: string) {
+    super(`vet402 BLOCK: ${url} refused before payment (resource ${resourceId.slice(0, 12)})`);
+    this.url = url;
+    this.resourceId = resourceId;
+  }
+}
+
 export function mapError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/insufficient|balance/i.test(m)) return "Insufficient USDT/USDC balance on Celo in the payer wallet. Fund it and retry.";
@@ -98,6 +111,9 @@ export async function callAgent(path: string, opts: { paid?: boolean; priceUsd?:
         return fetchFn(input, init);
       };
       try {
+        const payUrl = `${BASE}${path}`;
+        const vet = await checkBeforePay(payUrl, "GET", opts.env, fetchFn);
+        if (vet.checked && vet.recommendation === "BLOCK") throw new Vet402BlockError(payUrl, vet.resourceId ?? "");
         doFetch = paidFetch(opts.env, trackingFetch, caps.maxPerCallUsd);
         const r = await doFetch(`${BASE}${path}`, { signal: AbortSignal.timeout(60000) });
         if (r.status === 404) throw new AgentError(`Endpoint ${path} not available yet (404).`);

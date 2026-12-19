@@ -68,6 +68,8 @@ Add to `.cursor/mcp.json`:
 - `WEATHER_AGENT_PRIVATE_KEY`: your own Celo wallet key, holding a little USDT or USDC. It is read from the environment, never logged, never sent anywhere except as an x402 payment signature. Use a dedicated small-balance wallet.
 - `MAX_PAYMENT_USD`: per-call cap, default `0.05`. Calls priced above it are refused before signing.
 - `MAX_SESSION_USD`: per-session spend cap, default `1.00`.
+- `VET402_API_KEY`: optional. When set, each paid call asks vet402 about the URL before signing. A BLOCK decision skips payment. With no key, no answer, or any other decision, the call stays unchanged.
+- `VET402_BASE_URL`: optional base for that check. Default `https://vet402.com/api/v1`.
 - Free tools need no key. Paid tools without a key return a clear setup error.
 - Prices are read from live discovery and shown in each tool description before your AI calls it.
 
